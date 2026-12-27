@@ -1,0 +1,28 @@
+Izvor,Konfiguracija,Prosječni AP,Kernel,C
+Ekstrakcija,E2 - HSV 4x4x4,0.8895671306346824,,
+Ekstrakcija,E3 - HSV 16x4x4,0.881315532568252,,
+Ekstrakcija,E5 - Prag vatre 55,0.8811008313934742,,
+Ekstrakcija,E9 - Filter 5x5,0.8785782112711771,,
+Obilježja,E9 - Sva obilježja,0.8783633046285753,,
+Ekstrakcija,E1 - Referentna konfiguracija,0.8783633046285753,,
+Kompleksnost,RBF C=10.0,0.8783633046285753,RBF,10.0
+Ekstrakcija,E8 - Filter 1x1,0.8772747336360305,,
+Ekstrakcija,E6 - Prag dima 45,0.8767331731578132,,
+Ekstrakcija,E7 - Prag dima 85,0.8765772865291965,,
+Ekstrakcija,E4 - Prag vatre 25,0.8755018807677318,,
+Obilježja,E8 - Bez GLCM,0.8742453306635296,,
+Obilježja,E6 - Bez oblika,0.8741372278332056,,
+Kompleksnost,RBF C=100.0,0.8633786640621028,RBF,100.0
+Obilježja,E7 - Bez LBP,0.8594854717727225,,
+Kompleksnost,RBF C=1.0,0.8570876458832761,RBF,1.0
+Obilježja,E5 - Bez boje,0.8552264808562549,,
+Baseline,Početni model,0.8550609917427534,,
+Obilježja,E1 - Samo boja,0.8399190502489384,,
+Obilježja,E3 - Samo LBP,0.8062454237202082,,
+Kompleksnost,RBF C=0.1,0.793583561341669,RBF,0.1
+Kompleksnost,Linear C=1.0,0.7847759834028736,Linear,1.0
+Kompleksnost,Linear C=10.0,0.7845850995996337,Linear,10.0
+Kompleksnost,Linear C=0.1,0.784454416425557,Linear,0.1
+Kompleksnost,Linear C=100.0,0.7843101740665477,Linear,100.0
+Obilježja,E2 - Samo oblik,0.7061609857373314,,
+Obilježja,E4 - Samo GLCM,0.6581028712201173,,

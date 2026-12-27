@@ -1,0 +1,43 @@
+{
+    "source": "Ekstrakcija",
+    "configuration": "E2 - HSV 4x4x4",
+    "kernel": "RBF",
+    "fire_params": {
+        "C": 10,
+        "class_weight": "balanced",
+        "gamma": "scale"
+    },
+    "smoke_params": {
+        "C": 10,
+        "class_weight": "balanced",
+        "gamma": "scale"
+    },
+    "extraction_params": {
+        "max_size": 512,
+        "bins": [
+            4,
+            4,
+            4
+        ],
+        "fire_threshold": 40,
+        "smoke_threshold": 65,
+        "kernel_size": 3,
+        "lbp_configurations": [
+            [
+                8,
+                1
+            ],
+            [
+                16,
+                2
+            ]
+        ],
+        "glcm_levels": 32,
+        "glcm_distance": 1
+    },
+    "feature_indices": null,
+    "number_of_features": 236,
+    "decision_threshold_fire": -0.07077525668787144,
+    "decision_threshold_smoke": -0.23549444076771747,
+    "validation_mean_ap": 0.8895671306346824
+}
