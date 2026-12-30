@@ -1,0 +1,228 @@
+% =====================================================================
+%  poglavlja/lv8.tex -- Poglavlje 7: Evaluacija modela i komparativna analiza
+%  (bez \documentclass i \begin{document}; učitava se iz main.tex)
+% =====================================================================
+\section{Evaluacija modela i komparativna analiza pristupa}
+\label{sec:lv8}
+
+U ovom poglavlju provodimo konačnu, jednokratnu evaluaciju oba modela istrenirana u poglavlju~6 na zvaničnom testnom skupu podataka D-Fire (4.306 slika), prema metodologiji definisanoj u odjeljku~5.5. Svi hiperparametri, konačne konfiguracije modela i pragovi odlučivanja zaključani su isključivo na validacijskom skupu u LV7, čime je spriječeno curenje informacija sa testnog skupa:
+\begin{itemize}
+  \item \textbf{Pristup A (YOLOv8s):} težine \texttt{best.pt} (70.\ epoha, 11,14\,M parametara), pragovi pouzdanosti izabrani na validaciji za maksimalni F1: $\tau_{\text{vatra}} = 0,2114$ i $\tau_{\text{dim}} = 0,1592$;
+  \item \textbf{Pristup B (ručna obilježja + RBF SVM):} 236 obilježja (HSV $4\times 4\times 4$ + statistike boja, YCbCr/HSV maske i oblik, LBP, GLCM), standardizacija (\emph{z-score}) i dva RBF SVM klasifikatora ($C=10$, $\gamma=\text{scale}$, balansirane težine), s validacijskim pragovima $\tau_{\text{vatra}} = -0,0708$ i $\tau_{\text{dim}} = -0,2355$.
+\end{itemize}
+Sav kod za evaluaciju, statističke testove, mjerenje brzine i izradu grafika nalazi se u notebooku \texttt{LV8\_evaluacija\_i\_poredjenje.ipynb}.
+
+\subsection{Detekcijske performanse modela YOLOv8s i uticaj bliskih duplikata}
+Budući da jedino pristup A daje prostornu lokalizaciju (granične okvire), najprije prijavljujemo standardne detekcijske metrike modela YOLOv8s nad očišćenim testnim oznakama (\texttt{boxes\_clean.csv}), i to odvojeno na cijelom testnom skupu (4.306 slika), na „čistom“ testnom skupu bez bliskih duplikata iz trening/validacijskog dijela (2.297 slika) te na samom podskupu bliskih duplikata (2.009 slika), kako je najavljeno u poglavljima~4 i~6 (Tabela~\ref{tab:lv8-yolo-det}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Podskup testa} & \textbf{Klasa} & \textbf{P} & \textbf{R} & \textbf{mAP@0.5} & \textbf{mAP@0.5:0.95}\\
+\midrule
+Cijeli test (4.306 slika) & dim (\emph{smoke}) & 0,821 & 0,791 & 0,837 & 0,525\\
+ & vatra (\emph{fire}) & 0,737 & 0,650 & 0,718 & 0,381\\
+ & \textbf{ukupno} & \textbf{0,779} & \textbf{0,720} & \textbf{0,778} & \textbf{0,453}\\
+\midrule
+Čisti test (2.297 slika) & dim (\emph{smoke}) & 0,824 & 0,794 & 0,840 & 0,543\\
+ & vatra (\emph{fire}) & 0,714 & 0,604 & 0,670 & 0,334\\
+ & \textbf{ukupno} & \textbf{0,769} & \textbf{0,699} & \textbf{0,755} & \textbf{0,439}\\
+\midrule
+Bliski duplikati (2.009 slika) & dim (\emph{smoke}) & 0,814 & 0,786 & 0,838 & 0,496\\
+ & vatra (\emph{fire}) & 0,819 & 0,811 & 0,876 & 0,542\\
+ & \textbf{ukupno} & \textbf{0,817} & \textbf{0,798} & \textbf{0,857} & \textbf{0,519}\\
+\bottomrule
+\end{tabular}
+\caption{Detekcijske metrike modela YOLOv8s (\texttt{best.pt}) na cijelom, čistom i duplikatnom dijelu testnog skupa D-Fire.}
+\label{tab:lv8-yolo-det}
+\end{table}
+
+Ovi rezultati direktno potvrđuju hipotezu iz poglavlja~6.2. Na cijelom zvaničnom testu naš YOLOv8s dostiže $\text{mAP@0.5} = 77,8\%$ i $\text{mAP@0.5:0.95} = 45,3\%$, što je veoma blizu referentnih vrijednosti iz literature za osnovni YOLOv8s na skupu D-Fire ($78,9\%$ u \cite{ligsf} i $79,46\%$ u \cite{liyologx}), uprkos tome što je naš trening zaustavljen na 90.\ epohi (naspram 300 epoha u \cite{ligsf}). Ključni nalaz leži u razlici između čistog testa i bliskih duplikata: na podskupu od 2.009 slika koje imaju blizak pHash par u treningu, $\text{mAP@0.5}$ skače na čak $85,7\%$ ($+10,2$ procentna poena iznad čistog testa od $75,5\%$), pri čemu je skok najizraženiji za klasu vatre ($87,6\%$ naspram $67,0\%$, odnosno $+20,6$ p.p.). Time je eksperimentalno dokazano da curenje sličnih kadrova sa istih nadzornih kamera u zvaničnoj podjeli D-Fire skupa značajno naduvava prijavljene detekcijske metrike.
+
+\subsection{Uporediva evaluacija na nivou slike (Pristup A vs Pristup B)}
+Na zajedničkom zadatku klasifikacije prisutnosti vatre i dima na nivou cijele slike (definicija~\eqref{eq:prisutnost}), oba pristupa evaluirana su pod identičnim uslovima na cijelom testnom skupu i na čistom testnom skupu (Tabela~\ref{tab:lv8-img-metrics}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Metrika} & \multicolumn{2}{c}{\textbf{Cijeli test (n = 4.306)}} & \multicolumn{2}{c}{\textbf{Čisti test (n = 2.297)}}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & \textbf{A: YOLOv8s} & \textbf{B: SVM} & \textbf{A: YOLOv8s} & \textbf{B: SVM}\\
+\midrule
+AP vatra & \textbf{0,987} & 0,938 & \textbf{0,984} & 0,916\\
+AP dim & \textbf{0,979} & 0,937 & \textbf{0,979} & 0,942\\
+\textbf{Prosječni AP} & \textbf{0,983} & \textbf{0,937} & \textbf{0,982} & \textbf{0,929}\\
+ROC-AUC (vatra / dim) & 0,994 / 0,985 & 0,976 / 0,944 & 0,990 / 0,980 & 0,950 / 0,935\\
+\midrule
+Preciznost / Odziv (vatra) & 0,949 / 0,966 & 0,844 / 0,917 & 0,935 / 0,964 & 0,816 / 0,895\\
+\textbf{F1 vatra} & \textbf{0,957} & 0,879 & \textbf{0,950} & 0,854\\
+Preciznost / Odziv (dim) & 0,929 / 0,971 & 0,862 / 0,905 & 0,933 / 0,975 & 0,856 / 0,942\\
+\textbf{F1 dim} & \textbf{0,949} & 0,883 & \textbf{0,953} & 0,897\\
+\midrule
+\textbf{Lažni alarmi (negativne slike)} & \textbf{4,99\% (100/2.005)} & 12,52\% (251/2.005) & \textbf{6,46\% (55/852)} & 20,54\% (175/852)\\
+-- od toga lažni alarm vatra / dim & 0,85\% / 4,29\% & 3,44\% / 11,27\% & 2,00\% / 4,81\% & 7,04\% / 18,43\%\\
+Tačnost 4 kategorije & \textbf{93,03\%} & 83,37\% & \textbf{91,34\%} & 79,28\%\\
+Makro-F1 (4 kategorije) & \textbf{0,883} & 0,783 & \textbf{0,837} & 0,722\\
+\bottomrule
+\end{tabular}
+\caption{Uporedivi rezultati oba pristupa na nivou slike na cijelom i čistom testnom skupu D-Fire.}
+\label{tab:lv8-img-metrics}
+\end{table}
+
+Pristup A (YOLOv8s) nadmašuje pristup B (SVM) po svakoj posmatranoj metrici na oba podskupa. Na cijelom testu prosječni AP iznosi $0,983$ za YOLOv8s naspram $0,937$ za SVM ($+4,6$ p.p.), dok je F1 prednost još izraženija: $+7,8$ p.p.\ za vatru ($0,957$ naspram $0,879$) i $+6,6$ p.p.\ za dim ($0,949$ naspram $0,883$). Na nivou četiri međusobno isključive kategorije slike, YOLOv8s tačno klasifikuje $93,03\%$ testnih slika, dok SVM postiže $83,37\%$ (razlika od $+9,66$ p.p.).
+
+Najuočljivija praktična razlika odnosi se na \textbf{stopu lažnih alarma} na negativnim slikama bez vatre i dima. Na cijelom testu (2.005 negativnih slika) YOLOv8s generiše $4,99\%$ lažnih alarma (100 slika), a SVM $12,52\%$ (251 slika, tj.\ $2,5\times$ više). Na \textbf{čistom testu} (852 negativne slike iz neviđenih scena) ta razlika postaje dramatična: stopa lažnih alarma kod YOLOv8s blago raste na $6,46\%$, dok kod SVM-a skače na čak \textbf{20,54\%} (175 od 852 slika — više od tri puta lošije od YOLOv8s). Kod oba modela većina lažnih alarma potiče od klase dima ($4,29\%$ kod YOLOv8s i $11,27\%$ kod SVM-a na cijelom testu), što potvrđuje da su oblaci, magla i izmaglica najteži vizuelni distraktori.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{poglavlja/LV8/slike/fig_pr_krive_test.png}
+\caption{Precision-Recall (PR) krive na nivou slike za vatru (lijevo) i dim (desno) na cijelom (puna linija) i čistom (isprekidana linija) testnom skupu. Tačke označavaju radne tačke s pragovima zaključanim na validaciji.}
+\label{fig:lv8-pr}
+\end{figure}
+
+PR krive (Slika~\ref{fig:lv8-pr}) pokazuju da YOLOv8s održava preciznost iznad $0,95$ sve do odziva od približno $0,92$, dok kod SVM-a preciznost počinje osjetno padati već pri odzivu od $0,75$--$0,80$. Istovremeno, kod YOLOv8s se puna i isprekidana kriva gotovo preklapaju, što ukazuje na stabilnu generalizaciju na neviđene scene, dok se kod SVM-a za vatru jasno vidi pad krive na čistom testu (AP pada sa $0,938$ na $0,916$, a na duplikatima je bio $0,989$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{poglavlja/LV8/slike/fig_konfuzija_4x4.png}
+\caption{Matrice konfuzije $4\times 4$ po kategorijama slike na cijelom testnom skupu ($n = 4.306$) za Pristup A (lijevo) i Pristup B (desno).}
+\label{fig:lv8-cm}
+\end{figure}
+
+Matrice konfuzije (Slika~\ref{fig:lv8-cm}) otkrivaju specifične obrasce grešaka:
+\begin{itemize}
+  \item \textbf{Kategorija „samo vatra“ ($n=220$):} Oba pristupa imaju najnižu pojedinačnu tačnost upravo na ovoj kategoriji ($65,9\%$ za YOLOv8s, $62,7\%$ za SVM), ali ne zato što propuštaju vatru, nego zato što na oko trećini tih slika ($28,6\%$ kod A, $31,8\%$ kod B) dodatno prijavljuju i dim (kategorija „vatra i dim“). Pregledom slika uočava se da stvarni požari gotovo uvijek proizvode određenu količinu dima ili isparenja koja u D-Fire anotacijama nisu uvijek posebno uokvirena.
+  \item \textbf{Kategorija „samo dim“ ($n=1.186$):} YOLOv8s postiže $93,1\%$ tačnosti, dok SVM pada na $78,2\%$, pri čemu SVM propušta dim na $11,7\%$ slika (139 slika) i lažno prijavljuje vatru na dodatnih $9,8\%$ (116 slika).
+  \item \textbf{Kategorija „vatra i dim“ ($n=895$):} YOLOv8s gotovo nikada potpuno ne promaši požar (samo 2 slike, tj.\ $0,2\%$, klasifikovane su kao „bez vatre i dima“), dok SVM u potpunosti promašuje 12 takvih slika ($1,3\%$) i u još 112 slučajeva detektuje samo jednu od dvije prisutne pojave.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{poglavlja/LV8/slike/fig_cisti_vs_cijeli_test.png}
+\caption{Poređenje performansi na cijelom testu ($4.306$), čistom testu ($2.297$) i podskupu bliskih duplikata ($2.009$): prosječni AP na nivou slike za oba pristupa (lijevo) i detekcijski mAP modela YOLOv8s u odnosu na literaturu \cite{ligsf} (desno).}
+\label{fig:lv8-clean-dup}
+\end{figure}
+
+\subsection{Statistička značajnost razlika (Bootstrap i McNemarov test)}
+Da bismo potvrdili da uočene razlike nisu posljedica slučajnosti uzorka, izračunali smo 95\% intervale pouzdanosti pomoću 1.000 bootstrap ponavljanja (sjeme 42) \cite{efron} i proveli egzaktni McNemarov test nad uparenim predikcijama oba modela na istim slikama \cite{mcnemar} (Tabele~\ref{tab:lv8-boot} i~\ref{tab:lv8-mcnemar}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Metrika (cijeli test, $n=4.306$)} & \textbf{A: YOLOv8s [95\% CI]} & \textbf{B: SVM [95\% CI]} & \textbf{Razlika $\Delta(A-B)$ [95\% CI]}\\
+\midrule
+Prosječni AP & 0,983 [0,979; 0,987] & 0,937 [0,928; 0,945] & $+0,046$ [$+0,038$; $+0,054$]\\
+AP vatra & 0,987 [0,983; 0,991] & 0,938 [0,925; 0,949] & $+0,050$ [$+0,039$; $+0,063$]\\
+AP dim & 0,979 [0,972; 0,984] & 0,937 [0,926; 0,946] & $+0,042$ [$+0,032$; $+0,052$]\\
+F1 vatra & 0,957 [0,948; 0,966] & 0,879 [0,865; 0,893] & $+0,079$ [$+0,064$; $+0,093$]\\
+F1 dim & 0,949 [0,943; 0,956] & 0,883 [0,873; 0,893] & $+0,066$ [$+0,056$; $+0,077$]\\
+Lažni alarmi (FAR) & 0,050 [0,041; 0,059] & 0,125 [0,112; 0,140] & $-0,076$ [$-0,092$; $-0,060$]\\
+Tačnost 4 kategorije & 0,930 [0,923; 0,938] & 0,834 [0,822; 0,845] & $+0,097$ [$+0,085$; $+0,109$]\\
+\bottomrule
+\end{tabular}
+\caption{95\% bootstrap intervali pouzdanosti (1.000 ponavljanja) za ključne metrike i njihove razlike na cijelom testnom skupu.}
+\label{tab:lv8-boot}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+\textbf{Skup} & \textbf{Zadatak} & \textbf{Oba tačna} & \textbf{Samo A tačan} & \textbf{Samo B tačan} & \textbf{$\chi^2$} & \textbf{$p$-vrijednost}\\
+\midrule
+Cijeli test ($n=4.306$) & Vatra & 3.976 & 234 & 48 & 121,37 & $1,53\times 10^{-30}$\\
+ & Dim & 3.698 & 392 & 109 & 158,73 & $1,70\times 10^{-38}$\\
+ & 4 kategorije & 3.447 & 559 & 143 & 245,33 & $6,17\times 10^{-59}$\\
+ & Negativne (bez FA) & 1.697 & 208 & 57 & 84,91 & $2,28\times 10^{-21}$\\
+\midrule
+Čisti test ($n=2.297$) & 4 kategorije & 1.739 & 359 & 82 & 172,73 & $2,15\times 10^{-42}$\\
+ & Negativne (bez FA) & 655 & 142 & 22 & 86,35 & $1,09\times 10^{-22}$\\
+\bottomrule
+\end{tabular}
+\caption{Rezultati McNemarovog testa za poređenje pristupa A (YOLOv8s) i B (SVM) na uparenim testnim slikama.}
+\label{tab:lv8-mcnemar}
+\end{table}
+
+Nijedan 95\% bootstrap interval za razliku $\Delta(A-B)$ ne sadrži nulu (na čistom testu prednost YOLOv8s je još veća: $\Delta\text{prosječni AP} = +0,053$ [$+0,042$; $+0,063$], $\Delta\text{FAR} = -14,2$ p.p.\ [$-16,9$; $-11,3$]). McNemarov test potvrđuje izuzetno visoku statističku značajnost ($p < 10^{-20}$ u svim poređenjima): na nivou četiri kategorije YOLOv8s je tačan na 559 slika na kojima SVM griješi, dok je obrnuto tačno za samo 143 slike (odnos približno $3,9:1$; na čistom testu $4,4:1$).
+
+\subsection{Analiza grešaka po podgrupama i vizuelni primjeri}
+U skladu s planom iz poglavlja~4 i~5.5, ispitali smo performanse po veličini najvećeg objekta na slici (skala $640\times 640$: mali $<32^2$, srednji, veliki $>96^2$\,px) i po osvjetljenju scene (prosječna svjetlina $V$ kanala: noć $<60$, sumrak $60$--$110$, dan $\ge 110$) (Slika~\ref{fig:lv8-subgroups}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{poglavlja/LV8/slike/fig_analiza_podgrupa.png}
+\caption{Analiza podgrupa na testnom skupu: odziv (Recall) po veličini objekta za vatru i dim (lijevo) te stopa lažnih alarma po uslovima osvjetljenja scene (desno).}
+\label{fig:lv8-subgroups}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Mali objekti:} Najveći jaz između pristupa javlja se kod malog dima ($n=239$), gdje odziv SVM-a pada na $74,9\%$ naspram $92,1\%$ kod YOLOv8s (razlika $+17,2$ p.p.), te kod malog plamena ($n=266$: $84,2\%$ naspram $90,2\%$). Razlog je suštinski: globalni HSV histogram i kvadrantni LBP u pristupu B usrednjavaju cijelu sliku, pa objekat koji zauzima manje od $0,25\%$ površine slike ostavlja zanemariv trag u vektoru od 236 brojeva, dok YOLOv8s koristi najfiniju piramidalnu mapu P3 ($80\times 80$) koja direktno lokalizuje sitna žarišta.
+  \item \textbf{Uslovi osvjetljenja:} Kod dnevnih scena ($n=2.564$) F1 za vatru kod SVM-a pada na $0,781$ naspram $0,924$ kod YOLOv8s ($+14,3$ p.p.), jer jako dnevno svjetlo, žuto lišće i refleksije zasićuju YCbCr pravila boje plamena. Na noćnim negativnim scenama ($n=192$) SVM ima stopu lažnih alarma od $15,1\%$ (ulična rasvjeta, farovi), dok YOLOv8s ostaje na $4,2\%$.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{poglavlja/LV8/slike/fig_primjeri_predikcija.png}
+\caption{Primjeri tačnih predikcija na čistom testnom skupu za sve četiri kategorije slike. Prikazani su detekcijski okviri modela YOLOv8s i uporedne kategorije za oba pristupa.}
+\label{fig:lv8-pred-ex}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{poglavlja/LV8/slike/fig_primjeri_gresaka.png}
+\caption{Reprezentativni primjeri grešaka na čistom testnom skupu: lažni alarmi SVM-a na dnevnim pejzažima i zalasku sunca, lažni alarmi YOLOv8s na jakom unutrašnjem svjetlu i suncu iza oblaka, te propuštene detekcije malog plamena u podnožju velikog dima i tankog dima pri zalasku sunca.}
+\label{fig:lv8-err-ex}
+\end{figure}
+
+Vizuelna inspekcija primjera sa čistog testa (Slike~\ref{fig:lv8-pred-ex} i~\ref{fig:lv8-err-ex}) potvrđuje kvantitativne nalaze: zalasci sunca i svijetli oblaci tipičan su uzrok lažnih alarma pristupa B, dok pristup A takve scene većinom uspješno odbacuje zahvaljujući naučenom prostornom kontekstu. S druge strane, i YOLOv8s griješi u vizuelno dvosmislenim situacijama — npr.\ jarko osvijetljen prozor u tamnoj prostoriji ili sunce koje probija iza tamnog oblaka dobijaju visoku pouzdanost za vatru, dok se sitan plamen zaklonjen gustim dimom ili vrlo tanak dim na pozadini zalaska sunca povremeno propuštaju.
+
+\subsection{Komparativna analiza pristupa}
+U Tabeli~\ref{tab:lv8-comp} objedinili smo sve tehničke, računarske i metodološke dimenzije poređenja oba pristupa, uključujući kontrolisano mjerenje brzine inferencije u \textbf{istom hardverskom okruženju} (Apple M5, uzorak od 200 testnih slika, pojedinačna obrada slike sa učitavanjem s diska).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Kriterij poređenja} & \textbf{Pristup A: YOLOv8s} & \textbf{Pristup B: Ručna obilježja + RBF SVM}\\
+\midrule
+Prosječni AP (cijeli / čisti test) & \textbf{0,983 / 0,982} & 0,937 / 0,929\\
+Lažni alarmi (cijeli / čisti test) & \textbf{4,99\% / 6,46\%} & 12,52\% / 20,54\%\\
+Tačnost 4 kategorije (cijeli / čisti) & \textbf{93,03\% / 91,34\%} & 83,37\% / 79,28\%\\
+Prostorna lokalizacija & Da (granični okviri, $\text{mAP@0.5}=0,778$) & Ne (samo prisutnost na nivou slike)\\
+Potrebne anotacije & Skupi granični okviri po objektu & Samo binarne oznake cijele slike\\
+Veličina modela / složenost & 21,5\,MB (11,14\,M parametara; 28,4 GFLOPs) & 17,5\,MB (236 obilježja; 3.735 + 5.864 potpornih vektora)\\
+Vrijeme treniranja & 7,6\,h na GPU-u (Tesla T4 + RTX 3050) & $\approx 78$\,min ekstrakcija + 48\,s SVM (samo CPU)\\
+Brzina inferencije (isti CPU) & $35,6 \pm 4,0$\,ms/slika (28,1 FPS) & \textbf{$21,4 \pm 3,5$\,ms/slika (46,7 FPS)} (20,6\,ms ekstr.\ + 0,8\,ms SVM)\\
+Brzina inferencije (GPU / MPS) & \textbf{$15,9$\,ms/slika} (medijana $10,4$\,ms; 62,9 FPS) & Ne koristi GPU ubrzanje\\
+Kompleksnost implementacije & Niska uz biblioteku Ultralytics (visok nivo apstrakcije, složena interna arhitektura) & Umjerena (ručno kodiranje HSV, YCbCr maski, morfologije, LBP i GLCM cjevovoda)\\
+Interpretabilnost & Niska („crna kutija“, zahtijeva Grad-CAM) & Visoka (jasan doprinos boja, maski, LBP i GLCM)\\
+Generalizacija na nove scene & Visoka (pad tačnosti samo $-1,7$ p.p.\ na čistom testu) & Umjerena (pad tačnosti $-4,1$ p.p.; FAR skače na $20,5\%$)\\
+\bottomrule
+\end{tabularx}
+\caption{Sveobuhvatna komparativna analiza implementiranih pristupa na skupu podataka D-Fire.}
+\label{tab:lv8-comp}
+\end{table}
+
+\paragraph{Obrazloženje uočenih razlika u performansama.}
+Superiornost modela YOLOv8s ne proizlazi samo iz većeg broja parametara, već iz dva strukturalna faktora koje smo eksplicitno ispitali:
+\begin{enumerate}
+  \item \textbf{Hijerarhijsko i lokalizovano učenje obilježja naspram globalnih deskriptora:} Pristup B sažima cijelu sliku u 236 ručno dizajniranih brojeva (boja, tekstura i grube binarne maske). Kada je plamen ili dim mali, njegov signal se utapa u pozadini; kada je pozadina vizuelno slična (zalazak sunca, magla, oblaci), globalni histogrami i tekstura ne mogu razlučiti kontekst scene (npr.\ da se narandžasta regija nalazi na horizontu iznad sunca, a ne na krovu zgrade). Konvolucijska piramida YOLOv8s (P3--P5) istovremeno uči lokalne rubove, teksture i širi semantički kontekst scene.
+  \item \textbf{Bogatiji nadzor tokom treniranja:} YOLOv8s tokom treniranja koristi 26.538 preciznih graničnih okvira i 6.658 negativnih pozadinskih slika, pa svaka lokacija na slici dobija eksplicitnu povratnu informaciju. Pristup B uči isključivo iz dvije binarne oznake po slici, pa ne zna \emph{koji} dio slike je uzrokovao oznaku vatre ili dima — zbog toga na neviđenim scenama (čisti test) znatno češće reaguje na pozadinske korelacije i proizvodi 3,2 puta više lažnih alarma.
+\end{enumerate}
+
+\paragraph{Računarski zahtjevi, kompleksnost implementacije i praktične preporuke.}
+Iako YOLOv8s uvjerljivo pobjeđuje po tačnosti i robusnosti, komparativna analiza pokazuje i stvarne kompromise:
+\begin{itemize}
+  \item \textbf{Trošak razvoja i treniranja:} Pristup A zahtijeva višesatno treniranje na GPU-u (7,6\,h, uz prekid besplatne Colab sesije) i skupo ručno označavanje graničnih okvira. Pristup B se u potpunosti trenira na CPU-u bez GPU-a (sami SVM modeli za manje od minute nakon ekstrakcije obilježja) i zahtijeva samo slabe oznake na nivou slike.
+  \item \textbf{Brzina i memorija u produkciji:} Na istom CPU-u bez GPU akceleracije, pristup B je brži za oko $40\%$ ($21,4$\,ms naspram $35,6$\,ms), pri čemu čak $96\%$ vremena odlazi na ručnu ekstrakciju obilježja (LBP i GLCM), a manje od $1$\,ms na sam SVM. Međutim, čim je dostupan GPU (Apple M5 MPS ili RTX 3050), YOLOv8s postaje znatno brži ($10$--$16$\,ms po slici, $>60$\,FPS). Zanimljivo je da memorijski otisak na disku nije drastično različit ($21,5$\,MB za YOLOv8s naspram $17,5$\,MB za dva RBF SVM-a), jer nelinearni RBF SVM mora čuvati gotovo 9.600 potpornih vektora iz trening skupa.
+  \item \textbf{Preporuka primjene:} Za operativne sisteme ranog upozoravanja i video-nadzora gdje su lokalizacija požara i niska stopa lažnih alarma kritični, \textbf{Pristup A (YOLOv8s)} je jasno preporučeno rješenje — naročito uz dalju optimizaciju za rubne uređaje (kvantizacija ili lakše arhitekture poput GSF-YOLOv8 iz poglavlja~1.5) i dodavanje vremenske analize kroz više uzastopnih kadrova videa. \textbf{Pristup B (ručna obilježja + SVM)} ima smisla isključivo kao jeftina polazna osnova (\emph{baseline}), za sisteme bez GPU-a i bez dostupnih anotacija okvira, ili kao objašnjivi dijagnostički filter u ranoj fazi izrade projekta.
+\end{itemize}
+

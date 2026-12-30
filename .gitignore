@@ -68,3 +68,8 @@ data/
 dfire_prepared/
 *.jpg
 *.txt
+
+# LV8 lokalni fajlovi (ostaju lokalno / na Driveu, ne na GitHubu)
+poglavlja/LV8/LV8_izvjestaj_izvori_i_AI.pdf
+poglavlja/LV8/rezultati/*.csv
+poglavlja/LV8/slike/
